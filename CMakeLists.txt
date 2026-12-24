@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(Cube VERSION 0.1.0 LANGUAGES CXX)
+project(Cube VERSION 1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,6 +25,10 @@ add_library(editor STATIC
 target_link_libraries(editor PUBLIC model Qt6::Widgets Qt6::OpenGLWidgets)
 qt_add_executable(Cube WIN32 src/main.cpp)
 target_link_libraries(Cube PRIVATE editor)
+if(WIN32)
+    configure_file(src/version.rc.in version.rc @ONLY)
+    target_sources(Cube PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version.rc")
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

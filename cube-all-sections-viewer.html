@@ -1,0 +1,77 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Четыре сечения куба · 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f8;color:#18263c;font:16px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:clamp(16px,5vw,36px)}h1{font-size:clamp(27px,6vw,43px);margin:0;line-height:1.04;letter-spacing:-.05em}
+p{margin:10px 0 19px;color:#4b5c72}nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+button{color:#26354d;min-height:44px;background:white;border:1px solid #cbd6e5;border-radius:12px;padding:8px 14px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{color:white;background:var(--ink,#17243a);border-color:transparent}
+canvas{display:block;width:100%;height:clamp(285px,52vh,500px);background:#fff;border:1px solid #d5deeb;border-radius:20px;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}footer{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:12px;color:#4b5c72;font-size:14px}
+</style>
+<main><h1>Четыре сечения куба</h1><p>Куб 20 × 20 × 20 мм. Включайте сечения в любой комбинации и поворачивайте куб.</p>
+<nav aria-label="Сечение"><button data-i="0">1 · исходное</button><button data-i="1">Сечение 2</button><button data-i="2">Сечение 3</button><button data-i="3">Сечение 4</button></nav>
+<canvas tabindex="0" aria-label="Трёхмерная схема: перетащите или используйте стрелки"></canvas>
+<footer><button id="all">Скрыть все</button><span id="count" aria-live="polite">Видно: 4 из 4</span><button id="reset">Сбросить вид</button></footer></main>
+<script>
+const data={"vertices": [[-10, -10, -10], [-10, -10, 10], [-10, 10, -10], [-10, 10, 10], [10, -10, -10], [10, -10, 10], [10, 10, -10], [10, 10, 10]], "edges": [[1, 0], [2, 0], [3, 1], [3, 2], [4, 0], [5, 1], [5, 4], [6, 2], [6, 4], [7, 3], [7, 5], [7, 6]], "sections": [{"points": [[0.0, 10.0, 10.0], [10.0, 0.0, 10.0], [10.0, -10.0, 0.0], [0.0, -10.0, -10.0], [-10.0, 0.0, -10.0], [-10.0, 10.0, 0.0]], "axis": [1, 1, -1], "color": "#7356cc"}, {"points": [[-10.0, 0.0, 10.0], [0.0, -10.0, 10.0], [10.0, -10.0, 0.0], [10.0, 0.0, -10.0], [0.0, 10.0, -10.0], [-10.0, 10.0, 0.0]], "axis": [1, 1, 1], "color": "#d04c32"}, {"points": [[0.0, 10.0, 10.0], [-10.0, 0.0, 10.0], [-10.0, -10.0, 0.0], [0.0, -10.0, -10.0], [10.0, 0.0, -10.0], [10.0, 10.0, 0.0]], "axis": [1, -1, 1], "color": "#117965"}, {"points": [[10.0, 0.0, 10.0], [0.0, -10.0, 10.0], [-10.0, -10.0, 0.0], [-10.0, 0.0, -10.0], [0.0, 10.0, -10.0], [10.0, 10.0, 0.0]], "axis": [1, -1, -1], "color": "#176cbe"}]}, canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d'), btns=[...document.querySelectorAll('[data-i]')];
+const all=document.querySelector('#all'), count=document.querySelector('#count');
+const start=[-.32,.23], active=[true,true,true,true];
+let yaw=start[0],pitch=start[1],drag=null;
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const center=[0,0,0];
+const slices=data.sections.map(({points,axis,color})=>({
+ points,axis,color,
+ faces:points.map((a,i)=>{const b=points[(i+1)%points.length];return {p:[center,a,b],mid:a.map((x,j)=>(x+b[j])/3),axis,color};})
+}));
+function paintOrder(faces,eye){
+ if(!faces.length)return [];
+ const axis=faces[0].axis, equal=[],back=[],front=[];
+ const sign=dot(eye,axis)>=0?1:-1;
+ for(const f of faces){
+  if(f.axis===axis){equal.push(f);continue;}
+  (dot(f.mid,axis)*sign<0?back:front).push(f);
+ }
+ return [...paintOrder(back,eye),...equal,...paintOrder(front,eye)];
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ const models=slices.filter((_,i)=>active[i]), scale=Math.min(w,h)*.024;
+ function proj([x,y,z]){
+  const X=x*Math.cos(yaw)+y*Math.sin(yaw),Y=y*Math.cos(yaw)-x*Math.sin(yaw);
+  const Z=z*Math.cos(pitch)-Y*Math.sin(pitch),D=Y*Math.cos(pitch)+z*Math.sin(pitch);
+  return [w/2+scale*X,h/2-scale*Z,D];
+ }
+ function path(points){ctx.beginPath();points.forEach((v,i)=>{const [x,y]=proj(v);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});}
+ function line(a,b,color,width,dash=[]){path([a,b]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);}
+ const view=[-Math.sin(yaw)*Math.cos(pitch),Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch)];
+ const edges=data.edges.map(([a,b])=>[data.vertices[a],data.vertices[b]]);
+ const front=([a,b])=>a.some((x,i)=>x===b[i]&&x*view[i]>1e-8);
+ ctx.lineCap=ctx.lineJoin='round';
+ edges.filter(e=>!front(e)).forEach(([a,b])=>line(a,b,'#9babc0',2,[5,6]));
+ const opaque=models.length===1;
+ for(const face of paintOrder(models.flatMap(m=>m.faces),view)){
+  path(face.p);ctx.closePath();ctx.fillStyle=face.color+(opaque?'55':'3b');ctx.fill();
+ }
+ for(const m of models){
+  path(m.points);ctx.closePath();ctx.strokeStyle=m.color;ctx.lineWidth=opaque?3.5:2.6;ctx.stroke();
+ }
+ edges.filter(front).forEach(([a,b])=>line(a,b,'#50617a',2.2));
+ for(const m of models)m.points.forEach(v=>{const [x,y]=proj(v);ctx.beginPath();ctx.arc(x,y,opaque?5:3.6,0,Math.PI*2);ctx.fillStyle=m.color;ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=1.5;ctx.stroke();});
+}
+function sync(){
+ const n=active.filter(Boolean).length;
+ btns.forEach((b,j)=>{b.style.setProperty('--ink',data.sections[j].color);b.setAttribute('aria-pressed',String(active[j]));});
+ all.textContent=n===4?'Скрыть все':'Показать все';count.textContent='Видно: '+n+' из 4';draw();
+}
+function rotate(dx,dy){yaw+=dx;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy));draw();}
+btns.forEach((b,i)=>b.onclick=()=>{active[i]=!active[i];sync()});
+all.onclick=()=>{active.fill(!active.every(Boolean));sync()};
+document.querySelector('#reset').onclick=()=>{[yaw,pitch]=start;draw()};
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;rotate((e.clientX-drag[0])*.012,(e.clientY-drag[1])*.012);drag=[e.clientX,e.clientY];});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>drag=null);
+canvas.addEventListener('keydown',e=>{const dir={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]}[e.key];if(dir){e.preventDefault();rotate(...dir);}});
+new ResizeObserver(draw).observe(canvas);sync();
+</script></html>
